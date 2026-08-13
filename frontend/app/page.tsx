@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 
 interface ProviderResult {
   provider: string;
@@ -103,6 +103,61 @@ function RobotFace({ thinking }: { thinking: boolean }) {
   );
 }
 
+// Lightweight hand-written markdown renderer.
+// Handles: **bold**, ### / ## headers, * / - bullets, numbered lists, blank-line spacing.
+function renderMarkdown(text: string) {
+  const withBold = (str: string, keyPrefix: string) =>
+    str.split(/(\*\*[^*]+\*\*)/g).map((part, j) =>
+      part.startsWith('**') && part.endsWith('**') ? (
+        <strong key={`${keyPrefix}-${j}`}>{part.slice(2, -2)}</strong>
+      ) : (
+        part
+      )
+    );
+
+  return text.split('\n').map((line, i) => {
+    const trimmed = line.trim();
+    const key = `line-${i}`;
+
+    if (trimmed.startsWith('###')) {
+      return (
+        <p key={key} style={{ fontWeight: 700, fontSize: '1rem', margin: '0.6rem 0 0.2rem' }}>
+          {withBold(trimmed.replace(/^#+\s*/, ''), key)}
+        </p>
+      );
+    }
+    if (trimmed.startsWith('##')) {
+      return (
+        <p key={key} style={{ fontWeight: 700, fontSize: '1.05rem', margin: '0.6rem 0 0.2rem' }}>
+          {withBold(trimmed.replace(/^#+\s*/, ''), key)}
+        </p>
+      );
+    }
+    if (trimmed.startsWith('* ') || trimmed.startsWith('- ')) {
+      return (
+        <p key={key} style={{ margin: '0.2rem 0', paddingLeft: '1rem' }}>
+          • {withBold(trimmed.slice(2), key)}
+        </p>
+      );
+    }
+    if (/^\d+\.\s/.test(trimmed)) {
+      return (
+        <p key={key} style={{ margin: '0.2rem 0', paddingLeft: '1rem' }}>
+          {withBold(trimmed, key)}
+        </p>
+      );
+    }
+    if (trimmed === '') {
+      return <div key={key} style={{ height: '0.5rem' }} />;
+    }
+    return (
+      <p key={key} style={{ margin: '0.3rem 0' }}>
+        {withBold(line, key)}
+      </p>
+    );
+  });
+}
+
 export default function Home() {
   const [prompt, setPrompt] = useState('');
   const [selectedProviders, setSelectedProviders] = useState<string[]>(
@@ -112,18 +167,6 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<CompareResponse['results'] | null>(null);
   const [error, setError] = useState('');
-
-  const selectRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (selectRef.current && !selectRef.current.contains(event.target as Node)) {
-        setIsSelectOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   const toggleProvider = (id: string) => {
     setSelectedProviders((prev) =>
@@ -160,121 +203,124 @@ export default function Home() {
   };
 
   return (
-    <main style={{ maxWidth: '700px', margin: '0 auto', padding: '2rem' }}>
-      <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-        <h1 style={{ fontSize: '1.75rem', marginBottom: '0.75rem' }}>
-          Welcome to Ai Chat Platform
-        </h1>
-        <RobotFace thinking={loading} />
-      </div>
-
-      <form onSubmit={handleSubmit}>
-        <div style={{ display: 'flex', gap: '0.75rem' }}>
-          <textarea
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Ask something..."
-            rows={4}
-            style={{
-              flex: 1,
-              padding: '0.75rem',
-              fontSize: '1rem',
-              border: '1px solid #e5e7eb',
-              borderRadius: '10px',
-            }}
-          />
-          <button
-            type="submit"
-            disabled={loading || selectedProviders.length === 0}
-            aria-label="Compare"
-            style={{
-              width: '48px',
-              height: '48px',
-              flexShrink: 0,
-              fontSize: '1.2rem',
-              backgroundColor: loading ? '#a5b4fc' : '#4f46e5',
-              color: '#fff',
-              border: 'none',
-              borderRadius: '14px',
-              cursor: loading || selectedProviders.length === 0 ? 'not-allowed' : 'pointer',
-            }}
-          >
-            {loading ? '...' : '→'}
-          </button>
+    <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem' }}>
+      <div style={{ maxWidth: '700px', margin: '0 auto' }}>
+        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+          <h1 style={{ fontSize: '1.75rem', marginBottom: '0.75rem' }}>
+            Welcome to Ai Chat Platform
+          </h1>
+          <RobotFace thinking={loading} />
         </div>
 
-        <div ref={selectRef} style={{ position: 'relative', marginTop: '0.75rem' }}>
-          <button
-            type="button"
-            onClick={() => setIsSelectOpen((prev) => !prev)}
-            style={{
-              padding: '0.5rem 0.9rem',
-              fontSize: '0.9rem',
-              fontWeight: 500,
-              border: '1px solid #e5e7eb',
-              borderRadius: '10px',
-              backgroundColor: '#fff',
-              cursor: 'pointer',
-            }}
-          >
-            ✨ Select AI ({selectedProviders.length}) {isSelectOpen ? '▲' : '▼'}
-          </button>
-
-          {isSelectOpen && (
-            <div
+        <form onSubmit={handleSubmit}>
+          <div style={{ display: 'flex', gap: '0.75rem' }}>
+            <textarea
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder="Ask something..."
+              rows={4}
               style={{
-                position: 'absolute',
-                top: '100%',
-                left: 0,
-                marginTop: '0.25rem',
+                flex: 1,
+                padding: '0.75rem',
+                fontSize: '1rem',
+                border: '1px solid #e5e7eb',
+                borderRadius: '10px',
+                resize: 'none',
+              }}
+            />
+            <button
+              type="submit"
+              disabled={loading || selectedProviders.length === 0}
+              aria-label="Compare"
+              style={{
+                width: '48px',
+                height: '48px',
+                flexShrink: 0,
+                fontSize: '1.2rem',
+                backgroundColor: loading ? '#a5b4fc' : '#4f46e5',
+                color: '#fff',
+                border: 'none',
+                borderRadius: '14px',
+                cursor: loading || selectedProviders.length === 0 ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {loading ? '...' : '→'}
+            </button>
+          </div>
+
+          <div style={{ position: 'relative', marginTop: '0.75rem' }}>
+            <button
+              type="button"
+              onClick={() => setIsSelectOpen((prev) => !prev)}
+              style={{
+                padding: '0.5rem 0.9rem',
+                fontSize: '0.9rem',
+                fontWeight: 500,
                 border: '1px solid #e5e7eb',
                 borderRadius: '10px',
                 backgroundColor: '#fff',
-                boxShadow: '0 4px 10px rgba(0,0,0,0.08)',
-                zIndex: 10,
-                minWidth: '160px',
+                cursor: 'pointer',
               }}
             >
-              {AVAILABLE_PROVIDERS.map((p) => (
-                <label
-                  key={p.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    padding: '0.5rem 0.75rem',
-                    cursor: 'pointer',
-                    fontSize: '0.9rem',
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedProviders.includes(p.id)}
-                    onChange={() => toggleProvider(p.id)}
-                  />
-                  {p.name}
-                </label>
-              ))}
-            </div>
+              ✨ Select AI ({selectedProviders.length}) {isSelectOpen ? '▲' : '▼'}
+            </button>
+
+            {isSelectOpen && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '100%',
+                  left: 0,
+                  marginTop: '0.25rem',
+                  border: '1px solid #e5e7eb',
+                  borderRadius: '10px',
+                  backgroundColor: '#fff',
+                  boxShadow: '0 4px 10px rgba(0,0,0,0.08)',
+                  zIndex: 10,
+                  minWidth: '160px',
+                }}
+              >
+                {AVAILABLE_PROVIDERS.map((p) => (
+                  <label
+                    key={p.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      padding: '0.5rem 0.75rem',
+                      cursor: 'pointer',
+                      fontSize: '0.9rem',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedProviders.includes(p.id)}
+                      onChange={() => toggleProvider(p.id)}
+                    />
+                    {p.name}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {selectedProviders.length === 0 && (
+            <p style={{ color: 'red', fontSize: '0.85rem', marginTop: '0.5rem' }}>
+              Select at least one model.
+            </p>
           )}
-        </div>
+        </form>
 
-        {selectedProviders.length === 0 && (
-          <p style={{ color: 'red', fontSize: '0.85rem', marginTop: '0.5rem' }}>
-            Select at least one model.
-          </p>
-        )}
-      </form>
-
-      {error && <p style={{ color: 'red', marginTop: '1.5rem' }}>{error}</p>}
+        {error && <p style={{ color: 'red', marginTop: '1.5rem' }}>{error}</p>}
+      </div>
 
       {results && (
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
             gap: '1rem',
-            marginTop: '1.5rem',
+            marginTop: '2rem',
           }}
         >
           {Object.entries(results).map(([name, result]) => (
@@ -292,12 +338,9 @@ export default function Home() {
               {result.error ? (
                 <p style={{ color: 'red' }}>Error: {result.error}</p>
               ) : (
-                <>
-                  <p style={{ fontSize: '0.8rem', color: '#666' }}>
-                    {result.model}
-                  </p>
-                  <p>{result.response}</p>
-                </>
+                <div style={{ fontSize: '0.95rem' }}>
+                  {result.response && renderMarkdown(result.response)}
+                </div>
               )}
             </div>
           ))}
@@ -305,7 +348,7 @@ export default function Home() {
       )}
 
       <footer style={{ textAlign: 'center', marginTop: '3rem', fontSize: '0.8rem', color: '#999' }}>
-        <b>Created by Amit</b>
+        Created by Amit
       </footer>
     </main>
   );

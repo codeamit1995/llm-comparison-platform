@@ -120,6 +120,7 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 CORS_ALLOWED_ORIGINS = [
+    "https://chat.amitb.dev",
     "http://localhost:3000",
     "https://arena.amitb.dev",
 ]

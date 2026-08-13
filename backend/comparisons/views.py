@@ -17,18 +17,26 @@ def compare_view(request):
     try:
         body = json.loads(request.body)
         prompt = body.get("prompt", "").strip()
+        selected = body.get("providers")
     except json.JSONDecodeError:
         return JsonResponse({"error": "Invalid JSON"}, status=400)
 
     if not prompt:
         return JsonResponse({"error": "prompt is required"}, status=400)
 
-    providers = {
+    all_providers = {
         "groq": call_groq,
-        "gemini": call_gemini,
         "mistral": call_mistral,
+        "gemini": call_gemini,
         "openrouter": call_openrouter,
     }
+
+    if selected:
+        providers = {name: func for name, func in all_providers.items() if name in selected}
+        if not providers:
+            return JsonResponse({"error": "No valid providers selected"}, status=400)
+    else:
+        providers = all_providers
 
     results = {}
     with ThreadPoolExecutor(max_workers=len(providers)) as executor:

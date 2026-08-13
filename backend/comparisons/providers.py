@@ -10,7 +10,7 @@ def call_groq(prompt):
         "model": "llama-3.3-70b-versatile",
         "messages": [{"role": "user", "content": prompt}],
     }
-    response = requests.post(url, headers=headers, json=payload, timeout=15)
+    response = requests.post(url, headers=headers, json=payload, timeout=30)
     response.raise_for_status()
     data = response.json()
     return {
@@ -24,7 +24,7 @@ def call_gemini(prompt):
     url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent"
     headers = {"x-goog-api-key": api_key}
     payload = {"contents": [{"parts": [{"text": prompt}]}]}
-    response = requests.post(url, headers=headers, json=payload, timeout=15)
+    response = requests.post(url, headers=headers, json=payload, timeout=30)
     response.raise_for_status()
     data = response.json()
     return {
@@ -41,7 +41,7 @@ def call_mistral(prompt):
         "model": "mistral-small-latest",
         "messages": [{"role": "user", "content": prompt}],
     }
-    response = requests.post(url, headers=headers, json=payload, timeout=15)
+    response = requests.post(url, headers=headers, json=payload, timeout=30)
     response.raise_for_status()
     data = response.json()
     return {
@@ -55,14 +55,14 @@ def call_openrouter(prompt):
     url = "https://openrouter.ai/api/v1/chat/completions"
     headers = {"Authorization": f"Bearer {api_key}"}
     payload = {
-        "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "model": "openrouter/free",
         "messages": [{"role": "user", "content": prompt}],
     }
-    response = requests.post(url, headers=headers, json=payload, timeout=15)
+    response = requests.post(url, headers=headers, json=payload, timeout=30)
     response.raise_for_status()
     data = response.json()
     return {
         "provider": "openrouter",
-        "model": data.get("model", "nvidia/nemotron-3-ultra-550b-a55b:free"),
+        "model": data.get("model", "meta-llama/llama-3.3-70b-instruct:free"),
         "response": data["choices"][0]["message"]["content"],
     }
